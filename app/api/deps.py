@@ -1,17 +1,16 @@
-from app.core.database import SessionLocal
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
+from app.core.database import get_db
+
+from app.core.database import SessionLocal
 from app.core.security import decode_access_token
 from app.models.user import UserModel
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+# This is only for Swagger UI (not used by frontend)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+
+
 
 
 def get_current_user(
@@ -26,16 +25,20 @@ def get_current_user(
             detail="Invalid or expired token",
         )
 
-    username: str = payload.get("sub")
-    if not username:
+    # ✅ sub is USER ID, not username
+    user_id: str = payload.get("sub")
+
+    if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token payload",
         )
 
-    user = db.query(UserModel).filter(
-        UserModel.username == username
-    ).first()
+    user = (
+        db.query(UserModel)
+        .filter(UserModel.id == int(user_id))
+        .first()
+    )
 
     if not user:
         raise HTTPException(
